@@ -1,0 +1,63 @@
+# GoShield Chat — Production overrides
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+services:
+  server:
+    environment:
+      - ENV=production
+      - DB_SSL_MODE=require
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "2"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+          memory: 128M
+    restart: always
+
+  postgres:
+    ports: [] # Don't expose DB externally in production
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+
+  scylla:
+    command: >
+      --smp 4
+      --memory 2G
+      --overprovisioned 0
+      --api-address 0.0.0.0
+    ports: []
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 2G
+
+  redis:
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+      --appendfsync everysec
+      --requirepass ${REDIS_PASSWORD}
+    ports: []
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 384M
+
+  minio:
+    ports:
+      - "9001:9001" # Console only
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M

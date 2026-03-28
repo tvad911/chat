@@ -1,0 +1,52 @@
+syntax = "proto3";
+package goshield.prekey;
+option go_package = "goshield-server/pkg/proto/gen/prekey";
+
+service PreKeyService {
+  rpc UploadPreKeys(UploadPreKeysRequest) returns (UploadPreKeysResponse);
+  rpc FetchPreKeyBundle(FetchPreKeyBundleRequest) returns (PreKeyBundle);
+  rpc ReplenishPreKeys(ReplenishPreKeysRequest) returns (ReplenishPreKeysResponse);
+  rpc GetPreKeyCount(GetPreKeyCountRequest) returns (GetPreKeyCountResponse);
+}
+
+message UploadPreKeysRequest {
+  bytes  identity_key = 1;
+  SignedPreKey signed_prekey = 2;
+  repeated OneTimePreKey one_time_prekeys = 3;
+}
+
+message SignedPreKey {
+  uint32 key_id = 1;
+  bytes  public_key = 2;
+  bytes  signature = 3;
+}
+
+message OneTimePreKey {
+  uint32 key_id = 1;
+  bytes  public_key = 2;
+}
+
+message PreKeyBundle {
+  string user_id = 1;
+  bytes  identity_key = 2;
+  SignedPreKey signed_prekey = 3;
+  OneTimePreKey one_time_prekey = 4;
+}
+
+message FetchPreKeyBundleRequest {
+  string user_id = 1;
+}
+
+message UploadPreKeysResponse {}
+
+message ReplenishPreKeysRequest {
+  repeated OneTimePreKey one_time_prekeys = 1;
+}
+
+message ReplenishPreKeysResponse {}
+
+message GetPreKeyCountRequest {}
+
+message GetPreKeyCountResponse {
+  int32 count = 1;
+}

@@ -1,0 +1,36 @@
+syntax = "proto3";
+package goshield.file;
+option go_package = "goshield-server/pkg/proto/gen/file";
+
+service FileService {
+  rpc RequestUpload(RequestUploadRequest) returns (RequestUploadResponse);
+  rpc ConfirmUpload(ConfirmUploadRequest) returns (ConfirmUploadResponse);
+  rpc GetDownloadURL(GetDownloadURLRequest) returns (GetDownloadURLResponse);
+}
+
+message RequestUploadRequest {
+  int64  file_size = 1;
+  string content_type = 2;
+}
+
+message RequestUploadResponse {
+  string upload_url = 1;
+  string file_id = 2;
+}
+
+message ConfirmUploadRequest {
+  string file_id = 1;
+}
+
+message ConfirmUploadResponse {
+  string download_url = 1;
+}
+
+message GetDownloadURLRequest {
+  string file_id = 1;
+}
+
+message GetDownloadURLResponse {
+  string download_url = 1;
+  int64  expires_at = 2;
+}

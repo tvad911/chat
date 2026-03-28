@@ -1,0 +1,68 @@
+syntax = "proto3";
+package goshield.auth;
+option go_package = "goshield-server/pkg/proto/gen/auth";
+
+service AuthService {
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc LoginStep1(LoginStep1Request) returns (LoginStep1Response);
+  rpc LoginStep2(LoginStep2Request) returns (LoginStep2Response);
+  rpc Verify2FA(Verify2FARequest) returns (TokenResponse);
+  rpc Setup2FA(Setup2FARequest) returns (Setup2FAResponse);
+  rpc RefreshToken(RefreshTokenRequest) returns (TokenResponse);
+}
+
+message RegisterRequest {
+  string username = 1;
+  bytes  srp_salt = 2;
+  bytes  srp_verifier = 3;
+  string display_name = 4;
+}
+
+message RegisterResponse {
+  string user_id = 1;
+}
+
+message LoginStep1Request {
+  string username = 1;
+}
+
+message LoginStep1Response {
+  bytes srp_salt = 1;
+  bytes server_ephemeral = 2;
+}
+
+message LoginStep2Request {
+  string username = 1;
+  bytes  client_ephemeral = 2;
+  bytes  client_proof = 3;
+}
+
+message LoginStep2Response {
+  bytes  server_proof = 1;
+  string session_token = 2;
+  bool   requires_2fa = 3;
+}
+
+message Verify2FARequest {
+  string session_token = 1;
+  string totp_code = 2;
+}
+
+message Setup2FARequest {
+  string user_id = 1;
+}
+
+message Setup2FAResponse {
+  string totp_secret = 1;
+  string qr_uri = 2;
+}
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+message TokenResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  int64  expires_at = 3;
+}

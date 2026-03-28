@@ -1,0 +1,12 @@
+# Exclude test, ci, ide files from Docker context
+.git
+.gitignore
+.env
+.env.*
+*.md
+LICENSE
+bin/
+coverage.*
+*.test
+.vscode/
+.idea/

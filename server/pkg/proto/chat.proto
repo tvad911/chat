@@ -1,0 +1,52 @@
+syntax = "proto3";
+package goshield.chat;
+option go_package = "goshield-server/pkg/proto/gen/chat";
+
+// Messages serialized as WebSocket payload (inside JSON envelope).
+// See server/internal/adapters/ws/handler.go for envelope format.
+
+message EncryptedMessage {
+  string message_id = 1;
+  string sender_id = 2;
+  string receiver_id = 3;
+  string group_id = 4;
+  bytes  cipher_text = 5;
+  bytes  iv = 6;
+  int64  timestamp = 7;
+  MessageType type = 8;
+  int32  ttl = 9;
+  string reply_to_id = 10;
+}
+
+enum MessageType {
+  TEXT = 0;
+  IMAGE = 1;
+  VIDEO = 2;
+  AUDIO = 3;
+  FILE = 4;
+  VOICE_NOTE = 5;
+}
+
+message MessageAck {
+  string message_id = 1;
+  AckStatus status = 2;
+  int64 timestamp = 3;
+}
+
+enum AckStatus {
+  SENT = 0;
+  DELIVERED = 1;
+  READ = 2;
+}
+
+message TypingIndicator {
+  string user_id = 1;
+  string conversation_id = 2;
+  bool   is_typing = 3;
+}
+
+message PresenceUpdate {
+  string user_id = 1;
+  bool   is_online = 2;
+  int64  last_seen = 3;
+}

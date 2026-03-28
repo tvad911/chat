@@ -1,0 +1,13 @@
+# GoShield Chat — Development overrides
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+
+services:
+  server:
+    build:
+      context: ../server
+      dockerfile: ../devops/server/Dockerfile.dev
+    volumes:
+      # Hot-reload — mount source code
+      - ../server:/app
+    environment:
+      - ENV=development

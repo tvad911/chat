@@ -1,0 +1,206 @@
+# GoShield Chat — Server Docker Compose
+# Usage:
+#   Dev:  docker compose up -d
+#   Prod: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+services:
+  # ─── Go Server ───────────────────────────────────
+  server:
+    build:
+      context: ../server
+      dockerfile: ../devops/server/Dockerfile
+    ports:
+      - "${GRPC_PORT:-50051}:50051"
+      - "${WS_PORT:-8080}:8080"
+    environment:
+      - ENV=${ENV:-development}
+      - GRPC_PORT=50051
+      - WS_PORT=8080
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=${DB_USER:-goshield}
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
+      - DB_NAME=${DB_NAME:-goshield}
+      - DB_SSL_MODE=disable
+      - DB_MAX_CONNS=25
+      - REDIS_URL=redis://redis:6379/0
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - SCYLLA_HOSTS=scylla:9042
+      - SCYLLA_KEYSPACE=${SCYLLA_KEYSPACE:-goshield}
+      - SCYLLA_CONSISTENCY=quorum
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:?MINIO_SECRET_KEY is required}
+      - MINIO_BUCKET=${MINIO_BUCKET:-goshield-files}
+      - MINIO_USE_SSL=false
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_ACCESS_TTL=${JWT_ACCESS_TTL:-15m}
+      - JWT_REFRESH_TTL=${JWT_REFRESH_TTL:-168h}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      scylla:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - goshield
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--no-verbose",
+          "--tries=1",
+          "--spider",
+          "http://localhost:8080/health",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ─── PostgreSQL 16 ───────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-goshield}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DB: ${DB_NAME:-goshield}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    ports:
+      - "${PG_EXTERNAL_PORT:-5432}:5432"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DB_USER:-goshield} -d ${DB_NAME:-goshield}",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - goshield
+    restart: unless-stopped
+
+  # ─── ScyllaDB 5.4 ───────────────────────────────
+  scylla:
+    image: scylladb/scylla:5.4
+    command: >
+      --smp 2
+      --memory 512M
+      --overprovisioned 1
+      --api-address 0.0.0.0
+    volumes:
+      - scylla_data:/var/lib/scylla
+      - ./scylla/init.cql:/docker-entrypoint-initdb.d/init.cql:ro
+    ports:
+      - "${SCYLLA_EXTERNAL_PORT:-9042}:9042"
+    healthcheck:
+      test: ["CMD-SHELL", "nodetool status | grep -q 'UN'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks:
+      - goshield
+    restart: unless-stopped
+
+  # ScyllaDB initialization (runs once to create keyspace + tables)
+  scylla-init:
+    image: scylladb/scylla:5.4
+    depends_on:
+      scylla:
+        condition: service_healthy
+    volumes:
+      - ./scylla/init.cql:/init.cql:ro
+    entrypoint:
+      [
+        "sh",
+        "-c",
+        "cqlsh scylla 9042 -f /init.cql && echo 'ScyllaDB initialized'",
+      ]
+    networks:
+      - goshield
+    restart: "no"
+
+  # ─── Redis 7 ─────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    command: >
+      redis-server
+      --maxmemory 128mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+      --appendfsync everysec
+      ${REDIS_PASSWORD:+--requirepass ${REDIS_PASSWORD}}
+    volumes:
+      - redis_data:/data
+    ports:
+      - "${REDIS_EXTERNAL_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - goshield
+    restart: unless-stopped
+
+  # ─── MinIO (S3-compatible Object Storage) ────────
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY is required}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - goshield
+    restart: unless-stopped
+
+  # MinIO bucket initialization
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+        mc alias set myminio http://minio:9000 ${MINIO_ACCESS_KEY:-minioadmin} ${MINIO_SECRET_KEY} &&
+        mc mb --ignore-existing myminio/${MINIO_BUCKET:-goshield-files} &&
+        mc anonymous set download myminio/${MINIO_BUCKET:-goshield-files} &&
+        echo 'MinIO bucket initialized'
+      "
+    networks:
+      - goshield
+    restart: "no"
+
+volumes:
+  postgres_data:
+    driver: local
+  scylla_data:
+    driver: local
+  redis_data:
+    driver: local
+  minio_data:
+    driver: local
+
+networks:
+  goshield:
+    driver: bridge

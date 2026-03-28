@@ -1,0 +1,66 @@
+syntax = "proto3";
+package goshield.group;
+option go_package = "goshield-server/pkg/proto/gen/group";
+
+service GroupService {
+  rpc CreateGroup(CreateGroupRequest) returns (GroupInfo);
+  rpc GetGroup(GetGroupRequest) returns (GroupInfo);
+  rpc AddMember(AddMemberRequest) returns (AddMemberResponse);
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
+  rpc GetMembers(GetMembersRequest) returns (GetMembersResponse);
+  rpc GetUserGroups(GetUserGroupsRequest) returns (GetUserGroupsResponse);
+}
+
+message CreateGroupRequest {
+  string name = 1;
+  repeated string member_ids = 2;
+}
+
+message GetGroupRequest {
+  string group_id = 1;
+}
+
+message GroupInfo {
+  string group_id = 1;
+  string name = 2;
+  string avatar_url = 3;
+  string creator_id = 4;
+  int32  member_count = 5;
+}
+
+message AddMemberRequest {
+  string group_id = 1;
+  string user_id = 2;
+}
+
+message AddMemberResponse {}
+
+message RemoveMemberRequest {
+  string group_id = 1;
+  string user_id = 2;
+}
+
+message RemoveMemberResponse {}
+
+message GetMembersRequest {
+  string group_id = 1;
+}
+
+message MemberInfo {
+  string user_id = 1;
+  string username = 2;
+  string display_name = 3;
+  string role = 4;
+}
+
+message GetMembersResponse {
+  repeated MemberInfo members = 1;
+}
+
+message GetUserGroupsRequest {
+  string user_id = 1;
+}
+
+message GetUserGroupsResponse {
+  repeated GroupInfo groups = 1;
+}

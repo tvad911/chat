@@ -1,0 +1,35 @@
+syntax = "proto3";
+package goshield.user;
+option go_package = "goshield-server/pkg/proto/gen/user";
+
+service UserService {
+  rpc GetProfile(GetProfileRequest) returns (UserProfile);
+  rpc UpdateProfile(UpdateProfileRequest) returns (UserProfile);
+  rpc SearchUsers(SearchUsersRequest) returns (SearchUsersResponse);
+}
+
+message GetProfileRequest {
+  string user_id = 1;
+}
+
+message UpdateProfileRequest {
+  string display_name = 1;
+  string avatar_url = 2;
+}
+
+message UserProfile {
+  string user_id = 1;
+  string username = 2;
+  string display_name = 3;
+  string avatar_url = 4;
+  string status = 5;
+}
+
+message SearchUsersRequest {
+  string query = 1;
+  int32  limit = 2;
+}
+
+message SearchUsersResponse {
+  repeated UserProfile users = 1;
+}
